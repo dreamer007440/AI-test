@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>银龄智伴 · 接口自动化测试平台</title>
+  <style>
+    body { font-family: "Microsoft YaHei", sans-serif; margin: 24px; background: #f5f6f8; }
+    h1 { font-size: 20px; }
+    .card { background: #fff; padding: 16px; border-radius: 8px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    button { margin-right: 8px; padding: 8px 16px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { border: 1px solid #e5e7eb; padding: 8px; text-align: left; font-size: 14px; }
+    th { background: #f9fafb; }
+    .ok { color: #059669; }
+    .fail { color: #dc2626; }
+  </style>
+</head>
+<body>
+  <h1>银龄智伴 · 接口自动化测试平台 <small style="font-weight:normal;color:#666">v0.1</small></h1>
+
+  <div class="card">
+    <p>被测地址：<strong>{{ base_url }}</strong></p>
+    <form action="/tasks/run" method="post" style="display:inline">
+      <input type="hidden" name="suite" value="smoke" />
+      <button type="submit">执行冒烟套件</button>
+    </form>
+    <form action="/tasks/run" method="post" style="display:inline">
+      <input type="hidden" name="suite" value="scenario" />
+      <button type="submit">执行场景链</button>
+    </form>
+    <form action="/tasks/run" method="post" style="display:inline">
+      <input type="hidden" name="suite" value="full" />
+      <button type="submit">执行全部用例</button>
+    </form>
+    <p style="color:#666;font-size:13px;margin-top:12px">请先启动 RuoYi-fast（端口 8080），再点击执行。</p>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:16px;margin-top:0">最近执行记录</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>任务ID</th>
+          <th>套件</th>
+          <th>状态</th>
+          <th>通过/失败/总计</th>
+          <th>报告</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tasks %}
+        <tr>
+          <td>#{{ t.id }}</td>
+          <td>{{ t.suite }}</td>
+          <td class="{% if t.status == 'success' %}ok{% else %}fail{% endif %}">{{ t.status }}</td>
+          <td>{{ t.passed }} / {{ t.failed }} / {{ t.total }}</td>
+          <td>
+            <a href="/reports/{{ t.id }}?type=html">HTML</a>
+            {% if t.allure_report_path %}
+            | <a href="/allure/{{ t.id }}/" target="_blank">Allure</a>
+            {% else %}
+            | <span style="color:#999" title="需安装 Allure CLI">Allure</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">暂无记录，点击上方按钮开始第一次执行。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

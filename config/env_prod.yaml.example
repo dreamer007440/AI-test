@@ -1,0 +1,25 @@
+# 公网环境示例（复制为 env_prod.yaml，本地执行时：set ATP_ENV=prod）
+# 证书过期时 ssl_verify 设为 false，仅用于自动化测试；生产应尽快续签证书。
+
+base_url: "https://senioraid.top"
+timeout: 15
+ssl_verify: false
+
+test_user:
+  username: "admin"
+  password: "admin123"
+  role_key: "admin"
+  user_id: "1"
+
+# 公网一般只测接口，不配置 mysql；test_health_profile_save 会自动跳过库表校验
+# 本地全量+DB 校验请用 env_dev.yaml
+# mysql:
+#   host: "你的线上数据库地址"
+#   port: 3306
+#   database: "elder"
+#   username: "xxx"
+#   password: "xxx"
+#   charset: "utf8mb4"
+
+test_health:
+  user_id: "1"

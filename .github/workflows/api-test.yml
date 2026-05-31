@@ -1,0 +1,110 @@
+# push：校验用例可收集；手动 workflow_dispatch：对公网/内网 RuoYi 跑冒烟
+name: API Test Platform
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "被测地址，如 https://senioraid.top"
+        required: false
+        default: "https://senioraid.top"
+      ssl_verify:
+        description: "校验 SSL 证书（证书过期请选 false）"
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  collect:
+    name: 用例收集检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - run: pytest --collect-only -q
+
+  smoke:
+    name: 冒烟执行（手动触发）
+    runs-on: ubuntu-latest
+    needs: collect
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install -r requirements.txt
+
+      - name: 生成 CI 测试配置
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+          SSL_VERIFY_INPUT: ${{ github.event.inputs.ssl_verify }}
+        run: |
+          python - <<'PY'
+          import os
+          base = os.environ["BASE_URL"].strip().rstrip("/")
+          ssl = os.environ.get("SSL_VERIFY_INPUT", "false").lower() == "true"
+          lines = [
+              "# CI 自动生成",
+              f'base_url: "{base}"',
+              "timeout: 15",
+              f"ssl_verify: {str(ssl).lower()}",
+              "test_user:",
+              '  username: "admin"',
+              '  password: "admin123"',
+              '  role_key: "admin"',
+              '  user_id: "1"',
+          ]
+          content = "\n".join(lines) + "\n"
+          open("config/env_dev.yaml", "w", encoding="utf-8").write(content)
+          print(content)
+          PY
+
+      - name: 检查被测服务并执行冒烟
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+          SSL_VERIFY: ${{ github.event.inputs.ssl_verify }}
+        run: |
+          python - <<'PY'
+          import os, ssl, sys, urllib.request
+          base = os.environ.get("BASE_URL", "https://senioraid.top").rstrip("/")
+          verify = os.environ.get("SSL_VERIFY", "false").lower() in ("1", "true", "yes")
+          ctx = ssl.create_default_context()
+          if not verify:
+              ctx.check_hostname = False
+              ctx.verify_mode = ssl.CERT_NONE
+          try:
+              with urllib.request.urlopen(f"{base}/api/ping", context=ctx, timeout=15) as r:
+                  print("SUT OK:", r.status, r.read()[:200])
+          except Exception as e:
+              print("被测服务不可达，跳过 pytest 执行:", e)
+              sys.exit(0)
+          PY
+          export SSL_VERIFY="${{ github.event.inputs.ssl_verify }}"
+          python run_cli.py --suite smoke
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-html-report
+          path: reports/last/report.html
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results
+          path: reports/last/allure-results/
+          if-no-files-found: ignore
